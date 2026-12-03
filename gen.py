@@ -466,14 +466,7 @@ def build(p, variant):
                     if cv.px.get((x, y)) == p["white"] and ((x + y) // 3) % 2 == 0:
                         cv.set(x, y, p["red"])
 
-    if kudos:
-        hx = W / 2 - KH_W * KH_CX
-        cv.use("kudos-heart", round(hx, 2), ty - KH_H - 3, KH_W, round(KH_H, 2))
-        cv.use("kudos-heart", round(hx, 2), ty + 27, KH_W, round(KH_H, 2))
-        for cell in cv.reserved:        # nothing pixelated underneath the centre hearts
-            if by - 8 <= cell[1] <= by + len(BIG) * scale + 4 or abs(cell[1] - cy) < 50:
-                cv.px.pop(cell, None)
-    else:
+    if not kudos:                       # kudos variant: no centre hearts, less crowded
         heart = {"O": p["orange"] if not lcp else p["accent"]}
         cv.sprite(HEART, W // 2 - 2, by - 6, heart)
         cv.sprite(HEART, W // 2 - 2, by + len(BIG) * scale - 2, heart)
