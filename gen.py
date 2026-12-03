@@ -21,7 +21,9 @@ PALETTES = {
     "kudos": dict(
         bg="#144a66", bg2="#0f384d", mint="#9be4ff", mint2="#00c8ff", white="#fff8ee",
         orange="#a498ff", blue="#00c8ff", dark="#06121a", eye="#0f384d",
-        accent="#00c8ff", purple="#a498ff", green="#42cd42",
+        accent="#00c8ff", purple="#a498ff", green="#42cd42", red="#ff5b45",
+        # Radish Red fair-isle borders
+        zig="#ff5b45", bdot_a="#ff5b45", bdot_b="#fff8ee", bdia_a="#fff8ee", bdia_b="#00c8ff",
     ),
 }
 
@@ -95,6 +97,39 @@ def make_big():
 
 BIG = make_big()
 
+
+def with_scarf(rows, cells):
+    """Wrap a red/white striped scarf (kudos winter Geeko) over the given cells."""
+    g = [list(r) for r in rows]
+    for x, y, c in cells:
+        if 0 <= y < len(g) and 0 <= x < len(g[0]):
+            g[y][x] = c
+    return ["".join(r) for r in g]
+
+
+CHAM_SCARF = with_scarf(CHAM, [(x, y, "R" if (x + y) % 2 == 0 else "S")
+                               for y in range(2, 7) for x in (11, 12)]
+                        + [(10, 7, "R"), (10, 8, "S")])
+
+
+def _big_scarf():
+    cells = []
+    for y in range(1, 14):
+        c0 = 21 + (y * 4) // 13
+        for x in range(c0 - 1, c0 + 3):
+            if BIG[y][x] != ".":
+                cells.append((x, y, "R" if ((y + x - c0) // 2) % 2 == 0 else "S"))
+    for y in range(13, 18):                     # hanging end with fringe
+        for x in (20, 21):
+            c = "R" if (y // 2) % 2 == 0 else "S"
+            if y == 17 and x == 21:
+                c = "."
+            cells.append((x, y, c))
+    return with_scarf(BIG, cells)
+
+
+BIG_SCARF = _big_scarf()
+
 SNOWMAN = [
     "....KKK....",
     "....KKK....",
@@ -130,20 +165,54 @@ PENGUIN = [
     "OOO...OOO",
 ]
 
-KHEART = [  # kudos heart: Butterfly Blue with a snow cap
-    ".KKKK...KKKK.",
-    "KWWWWK.KWWWWK",
-    "KBWWBBKBBWWBK",
-    "KBBBBBBBBBBBK",
-    "KBWBBBBBBBBBK",
-    "KBWBBBBBBBBBK",
-    ".KBBBBBBBBBK.",
-    "..KBBBBBBBK..",
-    "...KBBBBBK...",
-    "....KBBBK....",
-    ".....KBK.....",
-    "......K......",
-]
+def _kudos_heart():
+    """Kudos logo heart: snow-capped Butterfly Blue heart with the light-blue
+    chameleon tail curling out of its lower left (pixelated logo-winter.svg)."""
+    heart = [
+        "..KKKK...KKKK..",
+        ".KWWWWK.KWWWWK.",
+        "KWWWWWWKWWWWWWK",
+        "KBWBWBBBBWBWBBK",
+        "KBWBBBBBBBBBBBK",
+        "KBWBBBBBBBBBBBK",
+        "KBBBBBBBBBBBBBK",
+        ".KBBBBBBBBBBBK.",
+        "..KBBBBBBBBBK..",
+        "...KBBBBBBBK...",
+        "....KBBBBBK....",
+        ".....KBBBK.....",
+        "......KBK......",
+        ".......K.......",
+    ]
+    tail = [
+        "......KK.....",
+        ".....KLLK....",
+        "....KLLLLK...",
+        "...KLLLKKKK..",
+        "..KLLLK......",
+        "..KLLK..KKK..",
+        ".KLLK..KLLLK.",
+        ".KLLK.KLKKLK.",
+        ".KLLK.KLK.LK.",
+        ".KLLLK.KKLLK.",
+        "..KLLLKLLLK..",
+        "...KKLLLLKK..",
+        ".....KKKK....",
+    ]
+    w, h, hx, ty0 = 22, 19, 7, 6
+    g = [["."] * w for _ in range(h)]
+    for y, row in enumerate(tail):
+        for x, c in enumerate(row):
+            if c != ".":
+                g[ty0 + y][x] = c
+    for y, row in enumerate(heart):
+        for x, c in enumerate(row):
+            if c != ".":
+                g[y][hx + x] = c
+    return ["".join(r) for r in g]
+
+
+KHEART = _kudos_heart()
 
 SPARK = [  # small kudos snowflake
     "B.B.B",
@@ -268,7 +337,7 @@ def build(p, variant):
     confetti = [p["orange"], p["blue"]] + ([p["yellow"], p["purple"], p["accent"]] if lcp else [])
     if kudos:
         confetti = [p["blue"], p["purple"], p["white"]]
-    kheart = {"K": p["dark"], "B": p["blue"], "W": p["white"]}
+    kheart = {"K": p["dark"], "B": p["blue"], "W": p["white"], "L": p["mint"]}
 
     # ---- fair-isle borders (top and bottom, mirrored)
     def border(y0, sign):
@@ -276,16 +345,16 @@ def build(p, variant):
             return y0 + sign * o
         for x in range(W):
             if x % 3 == 0:
-                cv.set(x, Y(1), p["orange"] if (x // 3) % 2 else p["mint"])
+                cv.set(x, Y(1), p.get("bdot_a", p["orange"]) if (x // 3) % 2 else p.get("bdot_b", p["mint"]))
             # zigzag band
             t = x % 16
             tri = t if t <= 8 else 16 - t
-            cv.set(x, Y(4 + tri), p["white"])
-            cv.set(x, Y(4 + (8 - tri)), p["white"])
+            cv.set(x, Y(4 + tri), p.get("zig", p["white"]))
+            cv.set(x, Y(4 + (8 - tri)), p.get("zig", p["white"]))
             if x % 3 == 1:
-                cv.set(x, Y(15), p["orange"] if (x // 3) % 2 == 0 else p["mint"])
+                cv.set(x, Y(15), p.get("bdot_a", p["orange"]) if (x // 3) % 2 == 0 else p.get("bdot_b", p["mint"]))
         for i, x in enumerate(range(0, W + 8, 8)):
-            c = p["orange"] if i % 2 else p["mint2"]
+            c = p.get("bdia_a", p["orange"]) if i % 2 else p.get("bdia_b", p["mint2"])
             cv.sprite(DIAMOND, x - 1, Y(8) - 1, {"W": c})
             cv.set(x, Y(8), p["white"] if i % 2 else p["orange"])
 
@@ -301,11 +370,15 @@ def build(p, variant):
                 cv.set(x + rnd.randrange(4) + dx, band_y + rnd.randrange(3) + dy, c)
 
     cham = {"#": p["mint"], "W": p["white"], "E": p["eye"]}
+    small = CHAM
+    if kudos:
+        cham.update(R=p["red"], S=p["white"])
+        small = CHAM_SCARF
 
     # ---- small chameleon rows
     for i, x in enumerate(range(-6, W, 30)):
-        cv.sprite(CHAM, x, 26 + (i % 2) * 2, cham)
-        cv.sprite(CHAM, x + 12, H - 37 + ((i + 1) % 2) * 2, cham, flip=True)
+        cv.sprite(small, x, 26 + (i % 2) * 2, cham)
+        cv.sprite(small, x + 12, H - 37 + ((i + 1) % 2) * 2, cham, flip=True)
 
     snowman = {"K": p["dark"] if not lcp else p["purple"], "B": p["blue"], "W": p["white"], "O": p["orange"]}
     penguin = {"K": {"lcp": "#140b08", "kudos": p["dark"]}.get(variant, "#222222"), "B": p["blue"], "W": p["white"], "O": p["orange"]}
@@ -323,7 +396,7 @@ def build(p, variant):
             kk = items[(i + 2 * k) % len(items)]
             jitter = ((i * 7 + k * 3) % 5) - 2
             if kk == "snow" and kudos:
-                cv.sprite(KHEART, cx - 6, yb + 2 + jitter, kheart)
+                cv.sprite(KHEART, cx - 14, yb - 1 + jitter, kheart)
             elif kk == "snow":
                 cv.sprite(SNOWMAN, cx - 5, yb + jitter, snowman)
             elif kk == "peng":
@@ -370,15 +443,19 @@ def build(p, variant):
     lx = tx - gap - big_w
     rx = tx + tw + gap
     bigmap = {"#": p["mint"], "W": p["white"], "E": p["white"], "K": p["eye"]}
-    cv.sprite(BIG, lx, by, bigmap, scale=scale)
-    cv.sprite(BIG, rx, by, bigmap, scale=scale, flip=True)
+    big = BIG
+    if kudos:
+        bigmap.update(R=p["red"], S=p["white"])
+        big = BIG_SCARF
+    cv.sprite(big, lx, by, bigmap, scale=scale)
+    cv.sprite(big, rx, by, bigmap, scale=scale, flip=True)
     for i, ch in enumerate(text):
         col = p["green"] if kudos and i < 4 else p["white"]
         cv.sprite(FONT[ch], tx + i * 6 * ts, ty, {"#": col}, scale=ts)
 
     if kudos:
-        cv.sprite(KHEART, W // 2 - 6, ty - 18, kheart)
-        cv.sprite(KHEART, W // 2 - 6, ty + 30, kheart)
+        cv.sprite(KHEART, W // 2 - 14, ty - 23, kheart)
+        cv.sprite(KHEART, W // 2 - 14, ty + 28, kheart)
     else:
         heart = {"O": p["orange"] if not lcp else p["accent"]}
         cv.sprite(HEART, W // 2 - 2, by - 6, heart)
