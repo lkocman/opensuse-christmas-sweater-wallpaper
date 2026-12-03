@@ -1,7 +1,9 @@
 # openSUSE Christmas sweater wallpapers
 
-Pixel-art 4K (3840x2160) wallpapers inspired by a Hack Week ugly sweater:
-chameleons, snowmen, penguins and snowflakes around an "openSUSE" logotype.
+Pixel-art 4K (3840x2160) wallpapers based on the actual Christmas sweater
+from Hack Week 2025: chameleons, snowmen, penguins and snowflakes around an
+"openSUSE" logotype. The chameleons were traced from close-up photos of
+the sweater; the sweater itself says "SUSE", the wallpapers say "openSUSE".
 
 * `leap16/opensuse-christmas-sweater.svg` – original sweater colors
 * `leap16/opensuse-christmas-lcp.svg` – openSUSE LCP color palette

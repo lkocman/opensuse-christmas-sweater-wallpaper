@@ -19,19 +19,74 @@ PALETTES = {
 }
 
 # ---------------------------------------------------------------- sprites
-CHAM = [  # small chameleon facing right; W = eye white, E = pupil
-    ".......########.......",
-    ".....############.####",
-    "...##############WWWW#",
-    "..###############WEEW#",
-    ".######..########WEEW#",
-    ".####.##..#######WWWW#",
-    "####.#..#.##########..",
-    "###..##.#.#########...",
-    ".###....#..##...##....",
-    "..#######..##...##....",
-    "...........##...##....",
+CHAM = [  # small chameleon facing right (traced from the sweater); W eye, E pupil
+    ".....#####........",
+    "....#######.####..",
+    "..###############.",
+    ".#############WWW#",
+    "###...########WEW#",
+    "##.###.#######WWW#",
+    "##.#.#.###########",
+    ".##.##.#....#.....",
+    "..###..##..##.....",
 ]
+
+
+def make_big():
+    """Big fair-isle chameleon: the small one doubled, rounded, knitted."""
+    sm = CHAM
+    sh, sw = len(sm), len(sm[0])
+    filled = lambda x, y: 0 <= y < sh and 0 <= x < sw and sm[y][x] != "."
+    g = [["." for _ in range(sw * 2)] for _ in range(sh * 2)]
+    for sy in range(sh):                     # legs (sx > 6 on rows 7-8) drawn below
+        for sx in range(sw):
+            if not filled(sx, sy) or (sy >= 7 and sx > 6):
+                continue
+            for dy in (0, 1):
+                for dx in (0, 1):
+                    g[2 * sy + dy][2 * sx + dx] = "#"
+            for dx in (-1, 1):               # round convex corners
+                for dy in (-1, 1):
+                    if not (filled(sx + dx, sy) or filled(sx, sy + dy) or filled(sx + dx, sy + dy)):
+                        g[2 * sy + (dy > 0)][2 * sx + (dx > 0)] = "."
+    # legs: back leg with foot forward, front leg block with foot forward
+    for y in range(14, 18):
+        for x in (14, 15, 23, 24, 25):
+            g[y][x] = "#"
+    for y in (16, 17):
+        for x in (16, 17, 26, 27):
+            g[y][x] = "#"
+    # eye: octagonal white with 2x2 pupil
+    for y in range(6, 12):
+        for x in range(28, 34):
+            g[y][x] = "E"
+    for x, y in ((28, 6), (33, 6), (28, 11), (33, 11)):
+        g[y][x] = "#"
+    for y in (8, 9):
+        for x in (30, 31):
+            g[y][x] = "K"
+    # knit body: left band, collar, belly band and diamond motifs
+    def body(x, y):
+        sx, sy = x // 2, y // 2
+        return g[y][x] == "#" and (sy <= 3 and sx <= 12 or 4 <= sy <= 6 and 7 <= sx <= 12)
+    for y in range(1, 14):
+        collar = 21 + (y * 4) // 13
+        xs = [x for x in range(collar) if body(x, y)]
+        for i, x in enumerate(xs):
+            if i < 2 and 2 <= y <= 9 or y == 13:
+                g[y][x] = "W"
+                continue
+            mx, my = x % 6, y % 6
+            ring = lambda cx, cy: abs(mx - cx) + abs(my - cy) == 1
+            if ring(0, 0) or ring(3, 3) or ring(6, 0) or ring(0, 6) or ring(6, 6) or (mx, my) in ((3, 0), (0, 3)):
+                g[y][x] = "W"
+        for x in (collar, collar + 1):
+            if g[y][x] == "#":
+                g[y][x] = "W"
+    return ["".join(r) for r in g]
+
+
+BIG = make_big()
 
 SNOWMAN = [
     "....KKK....",
@@ -253,8 +308,8 @@ def build(p, lcp=False):
                 cv.set(x, y, p["white"])
 
     # ---- centre: big chameleons facing the text
-    scale = 3
-    big_w = len(CHAM[0]) * scale
+    scale = 2
+    big_w = len(BIG[0]) * scale
     text = "openSUSE"
     ts = 3
     tw = len(text) * 6 * ts - ts
@@ -262,35 +317,24 @@ def build(p, lcp=False):
     tx = (W - tw) // 2
     ty = cy - (7 * ts) // 2
     gap = 12
-    by = cy - (len(CHAM) * scale) // 2 - 2
+    by = cy - (len(BIG) * scale) // 2 + 2
 
     # clear area around centre
     for (x, y) in list(cv.px):
-        if by - 6 <= y <= by + len(CHAM) * scale + 6:
+        if by - 8 <= y <= by + len(BIG) * scale + 4:
             del cv.px[(x, y)]
 
     lx = tx - gap - big_w
     rx = tx + tw + gap
-    cv.sprite(CHAM, lx, by, cham, scale=scale)
-    cv.sprite(CHAM, rx, by, cham, scale=scale, flip=True)
-    # fair-isle knit pattern on the bodies: plus motifs on a checker of sprite pixels
-    knit = p["mint2"] if not lcp else p["white"]
-    for x0, flip in ((lx, False), (rx, True)):
-        for sy, row in enumerate(CHAM[:8]):
-            for sx in range(9, 17):
-                if row[sx] != "#" or (sx + sy) % 2 or sy == 0:
-                    continue
-                gx = (len(row) - 1 - sx) if flip else sx
-                bx, byy = x0 + gx * scale + 1, by + sy * scale + 1
-                for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-                    cv.set(bx + dx, byy + dy, knit)
-
+    bigmap = {"#": p["mint"], "W": p["white"], "E": p["white"], "K": p["eye"]}
+    cv.sprite(BIG, lx, by, bigmap, scale=scale)
+    cv.sprite(BIG, rx, by, bigmap, scale=scale, flip=True)
     for i, ch in enumerate(text):
         cv.sprite(FONT[ch], tx + i * 6 * ts, ty, {"#": p["white"]}, scale=ts)
 
     heart = {"O": p["orange"] if not lcp else p["accent"]}
-    cv.sprite(HEART, W // 2 - 2, by - 9, heart)
-    cv.sprite(HEART, W // 2 - 2, by + len(CHAM) * scale + 6, heart)
+    cv.sprite(HEART, W // 2 - 2, by - 6, heart)
+    cv.sprite(HEART, W // 2 - 2, by + len(BIG) * scale - 2, heart)
 
     return cv.svg(p["bg"])
 
