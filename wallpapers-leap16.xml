@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+	<wallpaper>
+		<name>openSUSE Christmas sweater</name>
+		<filename>/usr/share/wallpapers/leap16/opensuse-christmas-sweater.png</filename>
+		<options>zoom</options>
+	</wallpaper>
+	<wallpaper>
+		<name>openSUSE Christmas sweater (LCP colors)</name>
+		<filename>/usr/share/wallpapers/leap16/opensuse-christmas-lcp.png</filename>
+		<options>zoom</options>
+	</wallpaper>
+</wallpapers>

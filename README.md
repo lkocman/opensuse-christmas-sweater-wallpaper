@@ -1,0 +1,17 @@
+# openSUSE Christmas sweater wallpapers
+
+Pixel-art 4K (3840x2160) wallpapers inspired by a Hack Week ugly sweater:
+chameleons, snowmen, penguins and snowflakes around an "openSUSE" logotype.
+
+* `leap16/opensuse-christmas-sweater.svg` – original sweater colors
+* `leap16/opensuse-christmas-lcp.svg` – openSUSE LCP color palette
+
+Layout follows [openSUSE/wallpapers](https://github.com/openSUSE/wallpapers):
+SVGs live in `leap*/`, GNOME metadata in `wallpapers-leap*.xml`, and
+`make install DESTDIR=...` renders PNGs with `rsvg-convert`.
+
+## Regenerating
+
+Sprites and palettes are plain text in `gen.py`:
+
+    python3 gen.py
