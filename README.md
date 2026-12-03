@@ -15,6 +15,14 @@ Layout follows [openSUSE/wallpapers](https://github.com/openSUSE/wallpapers):
 SVGs live in `leap*/`, GNOME metadata in `wallpapers-leap*.xml`, and
 `make install DESTDIR=...` renders PNGs with `rsvg-convert`.
 
+## Credits
+
+`assets/kudos-heart.svg` is the heart, snow cap and chameleon tail cut out of
+the [openSUSE Kudos](https://github.com/openSUSE/kudos) winter logo
+(`frontend/public/logo-winter.svg`, Apache-2.0; heart based on a public
+domain pixel-art heart from freesvg.org). `gen.py` embeds it as a vector
+symbol in the Kudos variant.
+
 ## Regenerating
 
 Sprites and palettes are plain text in `gen.py`:

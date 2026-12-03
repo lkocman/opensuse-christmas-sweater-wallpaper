@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Ugly-sweater pixel wallpaper generator (openSUSE). Writes opensuse-christmas-{sweater,lcp,kudos}.svg (3840x2160)."""
+import os
 import random
+import re
+import xml.etree.ElementTree as ET
 
 W, H = 384, 216          # grid cells
 CELL = 10                # px per cell -> 3840x2160
@@ -165,54 +168,47 @@ PENGUIN = [
     "OOO...OOO",
 ]
 
-def _kudos_heart():
-    """Kudos logo heart: snow-capped Butterfly Blue heart with the light-blue
-    chameleon tail curling out of its lower left (pixelated logo-winter.svg)."""
-    heart = [
-        "..KKKK...KKKK..",
-        ".KWWWWK.KWWWWK.",
-        "KWWWWWWKWWWWWWK",
-        "KBWBWBBBBWBWBBK",
-        "KBWBBBBBBBBBBBK",
-        "KBWBBBBBBBBBBBK",
-        "KBBBBBBBBBBBBBK",
-        ".KBBBBBBBBBBBK.",
-        "..KBBBBBBBBBK..",
-        "...KBBBBBBBK...",
-        "....KBBBBBK....",
-        ".....KBBBK.....",
-        "......KBK......",
-        ".......K.......",
-    ]
-    tail = [
-        "......KK.....",
-        ".....KLLK....",
-        "....KLLLLK...",
-        "...KLLLKKKK..",
-        "..KLLLK......",
-        "..KLLK..KKK..",
-        ".KLLK..KLLLK.",
-        ".KLLK.KLKKLK.",
-        ".KLLK.KLK.LK.",
-        ".KLLLK.KKLLK.",
-        "..KLLLKLLLK..",
-        "...KKLLLLKK..",
-        ".....KKKK....",
-    ]
-    w, h, hx, ty0 = 22, 19, 7, 6
-    g = [["."] * w for _ in range(h)]
-    for y, row in enumerate(tail):
-        for x, c in enumerate(row):
-            if c != ".":
-                g[ty0 + y][x] = c
-    for y, row in enumerate(heart):
-        for x, c in enumerate(row):
-            if c != ".":
-                g[y][hx + x] = c
-    return ["".join(r) for r in g]
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-KHEART = _kudos_heart()
+def kudos_heart_symbol():
+    """The vector heart + chameleon tail + snow cap from the openSUSE Kudos
+    winter logo (assets/kudos-heart.svg), as a reusable <symbol>."""
+    root = ET.parse(os.path.join(HERE, "assets", "kudos-heart.svg")).getroot()
+    svgns = "{http://www.w3.org/2000/svg}"
+
+    def clean(e):
+        for k in list(e.attrib):
+            if k.startswith("{") and "xlink" not in k:
+                del e.attrib[k]
+            elif "xlink" in k:          # keep href and xlink:href for old renderers
+                e.attrib["href"] = e.attrib.pop(k)
+        if e.get("id"):
+            e.set("id", "kh-" + e.get("id"))
+        for k, v in list(e.attrib.items()):
+            e.attrib[k] = re.sub(r"url\(#([^)]+)\)", r"url(#kh-\1)", v)
+            if k == "href" and v.startswith("#"):
+                e.attrib[k] = "#kh-" + v[1:]
+                e.attrib["xlink:href"] = e.attrib[k]
+        for c in list(e):
+            if not c.tag.startswith(svgns):
+                e.remove(c)
+            else:
+                clean(c)
+
+    clean(root)
+    inner = "".join(ET.tostring(c, encoding="unicode") for c in root)
+    inner = inner.replace("ns0:", "").replace(' xmlns:ns0="http://www.w3.org/2000/svg"', "")
+    return (f'<symbol id="kudos-heart" viewBox="{KH_BOX[0]} {KH_BOX[1]} {KH_BOX[2]} {KH_BOX[3]}" '
+            f'style="shape-rendering:geometricPrecision">{inner}</symbol>')
+
+
+KH_BOX = (30.7, 35.5, 411.7, 364.5)     # bbox of heart+tail in logo coords
+KH_W = 26                                 # width in grid cells
+KH_H = KH_W * KH_BOX[3] / KH_BOX[2]
+KH_CX = 0.59                              # heart centre (without tail) as fraction of width
+
+
 
 SPARK = [  # small kudos snowflake
     "B.B.B",
@@ -283,6 +279,14 @@ FONT = {
 class Canvas:
     def __init__(self):
         self.px = {}
+        self.uses = []          # (symbol id, x, y, w, h) vector overlays
+        self.reserved = set()   # cells covered by overlays
+
+    def use(self, sym, x, y, w, h):
+        self.uses.append((sym, x, y, w, h))
+        for yy in range(int(y), int(y + h) + 1):
+            for xx in range(int(x), int(x + w) + 1):
+                self.reserved.add((xx, yy))
 
     def set(self, x, y, c):
         if 0 <= x < W and 0 <= y < H and c:
@@ -300,16 +304,18 @@ class Canvas:
                     for dx in range(scale):
                         self.set(x0 + x * scale + dx, y0 + y * scale + dy, c)
 
-    def svg(self, bg, bg2=None):
+    def svg(self, bg, bg2=None, defs=""):
         out = [
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="{W*CELL}" height="{H*CELL}" '
+            f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W*CELL}" height="{H*CELL}" '
             f'viewBox="0 0 {W} {H}" shape-rendering="crispEdges">',
         ]
         if bg2:
-            out.append(f'<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
-                       f'<stop offset="0" stop-color="{bg}"/><stop offset="1" stop-color="{bg2}"/>'
-                       f'</linearGradient></defs>')
+            defs += (f'<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
+                     f'<stop offset="0" stop-color="{bg}"/><stop offset="1" stop-color="{bg2}"/>'
+                     f'</linearGradient>')
             bg = "url(#bg)"
+        if defs:
+            out.append(f"<defs>{defs}</defs>")
         out.append(f'<rect width="{W}" height="{H}" fill="{bg}"/>')
         by_color = {}
         for y in range(H):
@@ -326,6 +332,8 @@ class Canvas:
                 x = x1 + 1
         for c, parts in by_color.items():
             out.append(f'<path fill="{c}" d="{"".join(parts)}"/>')
+        for sym, x, y, w, h in self.uses:
+            out.append(f'<use href="#{sym}" xlink:href="#{sym}" x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}"/>')
         out.append("</svg>")
         return "\n".join(out)
 
@@ -337,7 +345,6 @@ def build(p, variant):
     confetti = [p["orange"], p["blue"]] + ([p["yellow"], p["purple"], p["accent"]] if lcp else [])
     if kudos:
         confetti = [p["blue"], p["purple"], p["white"]]
-    kheart = {"K": p["dark"], "B": p["blue"], "W": p["white"], "L": p["mint"]}
 
     # ---- fair-isle borders (top and bottom, mirrored)
     def border(y0, sign):
@@ -396,7 +403,7 @@ def build(p, variant):
             kk = items[(i + 2 * k) % len(items)]
             jitter = ((i * 7 + k * 3) % 5) - 2
             if kk == "snow" and kudos:
-                cv.sprite(KHEART, cx - 14, yb - 1 + jitter, kheart)
+                cv.use("kudos-heart", cx - round(KH_W * KH_CX), yb - 2 + jitter, KH_W, round(KH_H, 2))
             elif kk == "snow":
                 cv.sprite(SNOWMAN, cx - 5, yb + jitter, snowman)
             elif kk == "peng":
@@ -413,7 +420,8 @@ def build(p, variant):
             cv.sprite(STAR, cx - 6, yb + ((i + k) % 3) * 3 - 3, star)
     for _ in range(70):
         x, y = rnd.randrange(4, W - 4), rnd.randrange(56, H - 56)
-        if 60 <= y < 157 and all((x + dx, y + dy) not in cv.px for dx in range(-3, 4) for dy in range(-3, 4)):
+        if 60 <= y < 157 and all((x + dx, y + dy) not in cv.px and (x + dx, y + dy) not in cv.reserved
+                                 for dx in range(-3, 4) for dy in range(-3, 4)):
             if kudos and rnd.random() < 0.3:
                 cv.sprite(SPARK, x - 2, y - 2, {"B": p["blue"]})
             elif rnd.random() < 0.25:
@@ -439,6 +447,7 @@ def build(p, variant):
     for (x, y) in list(cv.px):
         if by - 8 <= y <= by + len(BIG) * scale + 4:
             del cv.px[(x, y)]
+    cv.uses = [u for u in cv.uses if not (by - 8 <= u[2] + u[4] and u[2] <= by + len(BIG) * scale + 4)]
 
     lx = tx - gap - big_w
     rx = tx + tw + gap
@@ -450,18 +459,26 @@ def build(p, variant):
     cv.sprite(big, lx, by, bigmap, scale=scale)
     cv.sprite(big, rx, by, bigmap, scale=scale, flip=True)
     for i, ch in enumerate(text):
-        col = p["green"] if kudos and i < 4 else p["white"]
-        cv.sprite(FONT[ch], tx + i * 6 * ts, ty, {"#": col}, scale=ts)
+        cv.sprite(FONT[ch], tx + i * 6 * ts, ty, {"#": p["white"]}, scale=ts)
+        if kudos and i < 4:             # candy-cane "open", striped like the scarf
+            for y in range(ty, ty + 9 * ts):
+                for x in range(tx + i * 6 * ts, tx + i * 6 * ts + 5 * ts):
+                    if cv.px.get((x, y)) == p["white"] and ((x + y) // 3) % 2 == 0:
+                        cv.set(x, y, p["red"])
 
     if kudos:
-        cv.sprite(KHEART, W // 2 - 14, ty - 23, kheart)
-        cv.sprite(KHEART, W // 2 - 14, ty + 28, kheart)
+        hx = W / 2 - KH_W * KH_CX
+        cv.use("kudos-heart", round(hx, 2), ty - KH_H - 3, KH_W, round(KH_H, 2))
+        cv.use("kudos-heart", round(hx, 2), ty + 27, KH_W, round(KH_H, 2))
+        for cell in cv.reserved:        # nothing pixelated underneath the centre hearts
+            if by - 8 <= cell[1] <= by + len(BIG) * scale + 4 or abs(cell[1] - cy) < 50:
+                cv.px.pop(cell, None)
     else:
         heart = {"O": p["orange"] if not lcp else p["accent"]}
         cv.sprite(HEART, W // 2 - 2, by - 6, heart)
         cv.sprite(HEART, W // 2 - 2, by + len(BIG) * scale - 2, heart)
 
-    return cv.svg(p["bg"], p.get("bg2"))
+    return cv.svg(p["bg"], p.get("bg2"), kudos_heart_symbol() if kudos else "")
 
 
 if __name__ == "__main__":
