@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ugly-sweater pixel wallpaper generator (openSUSE). Writes opensuse-christmas-{sweater,lcp}.svg (3840x2160)."""
+"""Ugly-sweater pixel wallpaper generator (openSUSE). Writes opensuse-christmas-{sweater,lcp,kudos}.svg (3840x2160)."""
 import random
 
 W, H = 384, 216          # grid cells
@@ -15,6 +15,13 @@ PALETTES = {
         bg="#301a14", mint="#42cd42", mint2="#20caa3", white="#fff8ee",
         orange="#f68946", blue="#00c8ff", dark="#b8aeab", eye="#301a14",
         accent="#ff5b45", yellow="#d4cb1b", purple="#a498ff",
+    ),
+    # openSUSE Kudos winter theme: frost = 70% Butterfly Blue + 30% Plum Purple,
+    # background = 40% frost on black, fading to the 30% footer mix
+    "kudos": dict(
+        bg="#144a66", bg2="#0f384d", mint="#9be4ff", mint2="#00c8ff", white="#fff8ee",
+        orange="#a498ff", blue="#00c8ff", dark="#06121a", eye="#0f384d",
+        accent="#00c8ff", purple="#a498ff", green="#42cd42",
     ),
 }
 
@@ -123,6 +130,29 @@ PENGUIN = [
     "OOO...OOO",
 ]
 
+KHEART = [  # kudos heart: Butterfly Blue with a snow cap
+    ".KKKK...KKKK.",
+    "KWWWWK.KWWWWK",
+    "KBWWBBKBBWWBK",
+    "KBBBBBBBBBBBK",
+    "KBWBBBBBBBBBK",
+    "KBWBBBBBBBBBK",
+    ".KBBBBBBBBBK.",
+    "..KBBBBBBBK..",
+    "...KBBBBBK...",
+    "....KBBBK....",
+    ".....KBK.....",
+    "......K......",
+]
+
+SPARK = [  # small kudos snowflake
+    "B.B.B",
+    ".BBB.",
+    "BB.BB",
+    ".BBB.",
+    "B.B.B",
+]
+
 HEART = [
     ".O.O.",
     "OOOOO",
@@ -201,12 +231,17 @@ class Canvas:
                     for dx in range(scale):
                         self.set(x0 + x * scale + dx, y0 + y * scale + dy, c)
 
-    def svg(self, bg):
+    def svg(self, bg, bg2=None):
         out = [
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{W*CELL}" height="{H*CELL}" '
             f'viewBox="0 0 {W} {H}" shape-rendering="crispEdges">',
-            f'<rect width="{W}" height="{H}" fill="{bg}"/>',
         ]
+        if bg2:
+            out.append(f'<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
+                       f'<stop offset="0" stop-color="{bg}"/><stop offset="1" stop-color="{bg2}"/>'
+                       f'</linearGradient></defs>')
+            bg = "url(#bg)"
+        out.append(f'<rect width="{W}" height="{H}" fill="{bg}"/>')
         by_color = {}
         for y in range(H):
             x = 0
@@ -226,10 +261,14 @@ class Canvas:
         return "\n".join(out)
 
 
-def build(p, lcp=False):
+def build(p, variant):
+    lcp, kudos = variant == "lcp", variant == "kudos"
     cv = Canvas()
     rnd = random.Random(42)
     confetti = [p["orange"], p["blue"]] + ([p["yellow"], p["purple"], p["accent"]] if lcp else [])
+    if kudos:
+        confetti = [p["blue"], p["purple"], p["white"]]
+    kheart = {"K": p["dark"], "B": p["blue"], "W": p["white"]}
 
     # ---- fair-isle borders (top and bottom, mirrored)
     def border(y0, sign):
@@ -269,7 +308,7 @@ def build(p, lcp=False):
         cv.sprite(CHAM, x + 12, H - 37 + ((i + 1) % 2) * 2, cham, flip=True)
 
     snowman = {"K": p["dark"] if not lcp else p["purple"], "B": p["blue"], "W": p["white"], "O": p["orange"]}
-    penguin = {"K": "#222222" if not lcp else "#140b08", "B": p["blue"], "W": p["white"], "O": p["orange"]}
+    penguin = {"K": {"lcp": "#140b08", "kudos": p["dark"]}.get(variant, "#222222"), "B": p["blue"], "W": p["white"], "O": p["orange"]}
     thin = {"W": p["white"]}
     star = {"M": p["mint2"] if not lcp else p["mint2"]}
 
@@ -283,7 +322,9 @@ def build(p, lcp=False):
         for k, yb in enumerate((row_a, row_b)):
             kk = items[(i + 2 * k) % len(items)]
             jitter = ((i * 7 + k * 3) % 5) - 2
-            if kk == "snow":
+            if kk == "snow" and kudos:
+                cv.sprite(KHEART, cx - 6, yb + 2 + jitter, kheart)
+            elif kk == "snow":
                 cv.sprite(SNOWMAN, cx - 5, yb + jitter, snowman)
             elif kk == "peng":
                 cv.sprite(PENGUIN, cx - 4, yb + 2 + jitter, penguin)
@@ -300,7 +341,9 @@ def build(p, lcp=False):
     for _ in range(70):
         x, y = rnd.randrange(4, W - 4), rnd.randrange(56, H - 56)
         if 60 <= y < 157 and all((x + dx, y + dy) not in cv.px for dx in range(-3, 4) for dy in range(-3, 4)):
-            if rnd.random() < 0.25:
+            if kudos and rnd.random() < 0.3:
+                cv.sprite(SPARK, x - 2, y - 2, {"B": p["blue"]})
+            elif rnd.random() < 0.25:
                 cv.sprite(DIAMOND, x - 1, y - 1, {"W": p["white"]})
             elif rnd.random() < 0.3:
                 cv.sprite(CROSS, x - 1, y - 1, {"O": confetti[rnd.randrange(len(confetti))]})
@@ -330,13 +373,18 @@ def build(p, lcp=False):
     cv.sprite(BIG, lx, by, bigmap, scale=scale)
     cv.sprite(BIG, rx, by, bigmap, scale=scale, flip=True)
     for i, ch in enumerate(text):
-        cv.sprite(FONT[ch], tx + i * 6 * ts, ty, {"#": p["white"]}, scale=ts)
+        col = p["green"] if kudos and i < 4 else p["white"]
+        cv.sprite(FONT[ch], tx + i * 6 * ts, ty, {"#": col}, scale=ts)
 
-    heart = {"O": p["orange"] if not lcp else p["accent"]}
-    cv.sprite(HEART, W // 2 - 2, by - 6, heart)
-    cv.sprite(HEART, W // 2 - 2, by + len(BIG) * scale - 2, heart)
+    if kudos:
+        cv.sprite(KHEART, W // 2 - 6, ty - 18, kheart)
+        cv.sprite(KHEART, W // 2 - 6, ty + 30, kheart)
+    else:
+        heart = {"O": p["orange"] if not lcp else p["accent"]}
+        cv.sprite(HEART, W // 2 - 2, by - 6, heart)
+        cv.sprite(HEART, W // 2 - 2, by + len(BIG) * scale - 2, heart)
 
-    return cv.svg(p["bg"])
+    return cv.svg(p["bg"], p.get("bg2"))
 
 
 if __name__ == "__main__":
@@ -345,5 +393,5 @@ if __name__ == "__main__":
     for name, pal in PALETTES.items():
         path = os.path.join(here, f"opensuse-christmas-{name}.svg")
         with open(path, "w") as f:
-            f.write(build(pal, lcp=(name == "lcp")))
+            f.write(build(pal, name))
         print(path)

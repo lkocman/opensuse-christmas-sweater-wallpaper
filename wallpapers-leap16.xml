@@ -11,4 +11,9 @@
 		<filename>/usr/share/wallpapers/leap16/opensuse-christmas-lcp.png</filename>
 		<options>zoom</options>
 	</wallpaper>
+	<wallpaper>
+		<name>openSUSE Christmas sweater (Kudos winter)</name>
+		<filename>/usr/share/wallpapers/leap16/opensuse-christmas-kudos.png</filename>
+		<options>zoom</options>
+	</wallpaper>
 </wallpapers>
